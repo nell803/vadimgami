@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Три головоломки для Вадима на 13-летие."><title>13 • Вадим</title>
+<style>
+/* Hallmark | app | custom | tactile game console | matte keys */
+/* Critique: lit keys and idle keys must differ in shape as well as tone. */
+:root{--base:#211b16;--body:#faf3e5;--dim:#e7dccc;--rim:#86745f;--light:#e5cc9e;--gold:#ebc68c;--hot:#c5775e;--face:#45392e;--shadow:#130e0a;--font:system-ui,sans-serif}
+*{box-sizing:border-box}html,body{overflow-x:clip}body{margin:0;background:linear-gradient(#160f0a66,#160f0a66),url('walnut.png') center/cover var(--base);color:var(--body);font:16px/1.45 var(--font);display:grid;place-items:center;min-height:100svh}
+main{width:min(92%,440px);padding:20px 0;text-align:center;animation:enter .27s ease-out}
+header,footer,nav,#pad{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{color:var(--light);font-weight:650}header span{color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
+nav{margin:12px 0 18px}nav i{height:4px;flex:1;background:var(--rim);border-radius:8px}nav .on{background:var(--light)}
+canvas{display:block;width:94%;margin:24px auto;touch-action:none;cursor:pointer;border-radius:4%;box-shadow:0 0 0 4px var(--shadow),0 0 0 6px var(--rim),0 0 0 10px var(--face),0 2px 0 10px var(--shadow),0 16px 28px var(--shadow)}
+h1{font-size:clamp(28px,6vw,36px);line-height:1.13;letter-spacing:-.03em;margin:10px 0;text-wrap:balance;overflow-wrap:break-word;min-width:0}
+p{margin:6px auto 14px;color:var(--dim);text-wrap:balance}
+button{color:var(--body);background:linear-gradient(var(--face),var(--base));border:1px solid var(--rim);border-radius:13px;font:600 14px var(--font);padding:8px 4px;box-shadow:inset 0 1px var(--rim),0 3px 4px var(--shadow);min-height:48px;cursor:pointer;touch-action:manipulation;transition:transform 130ms ease-out}
+button:focus-visible{outline:3px solid var(--light);outline-offset:3px}
+@media(hover:hover) and (pointer:fine){button:hover{transform:translateY(-2px);border-color:var(--dim)}}
+button:active{transform:scale(.97)}
+footer button,#pad button{flex:1}#help{color:var(--gold)}#pad{margin-bottom:14px}#pad button{font-size:24px;color:var(--light)}
+#hint{color:var(--gold);margin-top:12px}
+.go{background:var(--gold);color:var(--base);width:100%;margin:10px 0}
+#again{padding-inline:20px}article{padding:14px 0;border-top:1px solid var(--rim)}strong{color:var(--light);font-size:20px}
+[hidden]{display:none!important}
+@keyframes enter{from{opacity:.3;transform:translateY(6px)}}
+@media(max-height:760px){main{width:min(92%,360px);padding:10px 0}nav{margin:6px 0}p{font-size:15px}canvas{width:min(94%,49svh)}}
+@media(max-width:365px){button{font-size:12px}}
+@media(prefers-reduced-motion:reduce){main,button{animation:none;transition:none}button:active{transform:none}}
+</style>
+<main><header>Вадим / 13 <span id="num"></span></header><nav></nav>
+<h1 id="title"></h1><p id="desc"></p>
+<canvas width="1008" height="1008" aria-label="Игровое поле"></canvas>
+<section id="extra"></section>
+<div id="pad"><button aria-label="Влево"><svg width="22" height="22" viewBox="0 0 24 24" style="vertical-align:middle;transform:rotate(180deg)" stroke="currentColor" fill="none" stroke-width="2"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button><button aria-label="Вверх"><svg width="22" height="22" viewBox="0 0 24 24" style="vertical-align:middle;transform:rotate(270deg)" stroke="currentColor" fill="none" stroke-width="2"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button><button aria-label="Вниз"><svg width="22" height="22" viewBox="0 0 24 24" style="vertical-align:middle;transform:rotate(90deg)" stroke="currentColor" fill="none" stroke-width="2"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button><button aria-label="Вправо"><svg width="22" height="22" viewBox="0 0 24 24" style="vertical-align:middle;transform:rotate(0deg)" stroke="currentColor" fill="none" stroke-width="2"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button></div>
+<footer><button id="reset">Сначала</button><button id="undo">Отменить ход</button><button id="help">Подсказка</button></footer>
+<div id="hint" aria-live="polite"></div></main>
+<script>
+const $=q=>document.querySelector(q),c=$('canvas'),g=c.getContext('2d')
+const mint='#91b29e',gold='#c28a3d',ink='#211b17',pink='#d28063',keys=['КУБИК','ЛАЗЕР','ОГОНЬ']
+let level=0,s,won,start,hist=[],size
+const walls=[6,7,10,11,12,15,20,24],cross=[1,8,10,12,19,21],dirs=[-1,-6,6,1]
+const tree=Array(16).fill(0)
+for(const path of [[0,1,5,6,2,3,7],[5,4,8,9,13,12],[6,10,11,15,14]])path.slice(1).forEach((b,i)=>{
+let a=path[i],d=[-4,1,4,-1].indexOf(b-a);tree[a]|=1<<d;tree[b]|=1<<((d+2)%4)})
+function rotate(v){return (v*2&15)|(v>>3)}
+function step(i,d,N){let j=i+d;return j<0||j>=N*N||Math.abs(i%N-j%N)>1?-1:j}
+function flip(a,i){for(let d of [0,1,-1,5,-5]){let j=step(i,d,5);if(j>=0)a[j]^=1}}
+function walk(a,d){return a.map((v,k)=>{let j=step(v,k&&Math.abs(d)==1?-d:d,6);return j<0||walls.includes(j)?v:j})}
+function pathToEnd(a){
+let q=[[a,[]]],seen=new Set()
+for(let [v,p] of q){if(v[0]==5&&v[1]==0)return p
+if(seen.has(v.join()))continue;seen.add(v.join())
+for(let d of dirs)q.push([walk(v,d),p.concat(d)])}}
+function power(){
+let set=new Set([5])
+for(let i of set)[-4,1,4,-1].forEach((d,k)=>{let j=step(i,d,4);if(s.a[i]&(1<<k)&&s.a[j]&(1<<((k+2)%4)))set.add(j)})
+return set}
+function init(){
+won=false;hist=[];size=[5,4,6][level]
+s={a:Array(25).fill(1),marks:Array(25).fill(0)}
+if(!level)cross.forEach(i=>flip(s.a,i))
+if(level===1)s.a=tree.map((v,i)=>{for(let k=(i*7+Math.floor(i/4)+1)%4;k>0;k--)v=rotate(v);return v})
+if(level===2)s.a=[30,35]
+$('#title').textContent=['Каскад','Контакт','Двойники'][level]
+$('#desc').textContent=['Преврати все плюсы в минусы. Нажатие меняет знак на самой плитке и у соседей по сторонам.','Соедини все узлы с золотой батареей. Касание поворачивает провод на 90° по часовой стрелке.','Поставь шарики на метки своего цвета. По горизонтали они идут в разные стороны, по вертикали — вместе. Стена остановит только одного.'][level]
+$('nav').innerHTML=[0,1,2].map(i=>'<i class="'+(i<=level?'on':'')+'"></i>').join('')
+$('#hint').textContent=$('#extra').innerHTML=''
+$('#pad').hidden=level!==2;$('footer').hidden=false;draw()}
+function rect(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
+function draw(){
+let N=size,L=168/N,lit=level===1?power():null
+g.setTransform(6,0,0,6,0,0)
+const grad=(...colors)=>{let a=g.createLinearGradient(-7,-L/2,6,L/2);colors.forEach((v,k)=>a.addColorStop(k/(colors.length-1),v));return a}
+function box(r,y,rad,col){g.beginPath();g.roundRect(-r,y-r,r*2,r*2,rad);g.fillStyle=col;g.fill()}
+function dot(x,y,r,col){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()}
+function line(x,y,X,Y,w,col){g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke()}
+function orb(r,col){
+let a=g.createRadialGradient(-r*.38,-r*.52,.1,0,0,r)
+;['#ede1c5',col,col,'#302820'].forEach((v,k)=>a.addColorStop([0,.27,.54,1][k],v))
+dot(0,1,r+.7,'#17130e');dot(0,0,r,a)}
+rect(0,0,168,168,'#17130f')
+for(let i=0;i<N*N;i++){
+g.save();g.translate((i%N+.5)*L,(Math.floor(i/N)+.5)*L)
+let r=L/2-1.1
+box(r+.6,.3,3.8,grad('#120e0b','#211c17','#675c4d'))
+box(r,0,3.6,grad('#61594d','#372f27','#28231e'))
+if(!level){
+let a=s.a[i]
+box(r-.2,-.6,3.4,grad('#857968','#4f463a','#2a241d'))
+box(r-1,-1.1,3,grad('#574f43','#3f382f','#322d26'))
+dot(0,-1,10.2,grad('#19150f','#877a66'));dot(0,-1,9.5,'#261f19')
+
+dot(0,-1,8.35,a?'#ac8c59':'#756c5e')
+dot(0,-1,7.15,a?grad('#f0dfbd','#ddc498','#b59970'):grad('#73695c','#433e36','#27221e'))
+g.lineCap='round';line(-3,-1,3,-1,1.3,a?'#493621':'#e4d8c3')
+if(!a)line(0,-4,0,2,1.3,'#e4d8c3')
+if(s.marks[i])dot(11,10,1,gold)
+}else if(level===1){
+let live=lit.has(i)
+for(let k=0;k<4;k++){
+if(s.a[i]&(1<<k)){
+for(let [w,v] of [[7,'#0a1119'],[5,'#83929d'],[3.8,'#35424b'],[2.3,live?'#dfb576':'#8795a1'],[.7,live?'#ebd2a6':'#bdc9d0']])line(0,-21,0,0,w,v)}
+g.rotate(Math.PI/2)}
+dot(0,0,9,ink);dot(0,0,8,grad('#eef6f7','#6a7b86','#22313c','#acbfc9'));dot(0,0,6,ink)
+orb(5,i===5?gold:live?'#dfb576':'#748193')
+if(i===5){line(-3,0,3,0,1.3,ink);line(0,-3,0,3,1.3,ink)}
+}else{
+if(walls.includes(i)){box(12,-.9,3,grad('#bbc7ce','#768695','#53616f'));box(10,-1,2,grad('#94a5b3','#556672'));for(let j of [-7,7]){dot(j,j-1,1.35,ink);line(j-.7,j-.5,j+.7,j-1.5,.5,'#a5bac4')}}
+if(i===0||i===5){dot(0,0,12,i?mint:pink);dot(0,0,10.6,'#08101a');dot(0,0,3,i?mint:pink)}
+s.a.forEach((v,k)=>{if(v!==i)return
+if(s.a[1-k]===i){g.scale(.55,.55);g.translate(k?11:-11,0)}
+orb(8.7,k?pink:mint)})
+}g.restore()}
+let n=level===0?s.a.reduce((a,b)=>a+b):level===1?lit.size:Number(s.a[0]===5)+Number(s.a[1]===0),total=[25,16,2][level]
+$('#num').textContent='0'+(level+1)+' / 03　'+n+' из '+total
+return n===total}
+function move(d){
+if(won||level>2)return
+let old=JSON.stringify(s)
+if(!level){flip(s.a,d);s.marks[d]^=1}
+else if(level===1)s.a[d]=rotate(s.a[d])
+else s.a=walk(s.a,d)
+if(old===JSON.stringify(s))return
+hist.push(old);$('#hint').textContent=''
+if(draw()){
+won=true;$('#pad').hidden=$('footer').hidden=true
+$('#desc').textContent='Уровень пройден!'
+$('#extra').innerHTML='<button class="go">'+(level===2?'Где карточка № 2?':'Следующий уровень')+'</button>'
+$('.go').onclick=()=>{if(++level===3)finish();else init()}}}
+$('#help').onclick=()=>{
+if(level===2){let p=pathToEnd(s.a);$('#hint').textContent='Следующие шаги зелёного шарика — '+p.slice(0,4).map(d=>'←↑↓→'[dirs.indexOf(d)]).join(' ');return}
+let i=level===0?s.marks.findIndex((v,j)=>Boolean(v)!==cross.includes(j)):s.a.findIndex((v,j)=>v!==tree[j])
+let k=1;if(level===1){let v=rotate(s.a[i]);while(v!==tree[i]){v=rotate(v);k++}}
+$('#hint').textContent='Ряд '+(1+Math.floor(i/size))+' сверху, клетка '+(i%size+1)+' слева. Нажми '+k+' '+(k===1?'раз':'раза')+'.'}
+$('#reset').onclick=init;$('#undo').onclick=()=>{if(hist.length){s=JSON.parse(hist.pop());$('#hint').textContent='';draw()}}
+document.querySelectorAll('#pad button').forEach((b,i)=>b.onclick=()=>move(dirs[i]))
+onkeydown=e=>{let i=['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'].indexOf(e.key);if(level===2&&i>=0){e.preventDefault();move(dirs[i])}}
+c.onpointerdown=e=>{start=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)}
+c.onpointercancel=()=>start=null
+c.onpointerup=e=>{
+if(!start||won)return
+let r=c.getBoundingClientRect(),x=e.clientX-start[0],y=e.clientY-start[1];start=null
+if(level===2){if(Math.max(Math.abs(x),Math.abs(y))>12)move(Math.abs(x)>Math.abs(y)?Math.sign(x):6*Math.sign(y))}
+else if(e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom)move(Math.floor((e.clientX-r.left)*size/r.width)+size*Math.floor((e.clientY-r.top)*size/r.height))}
+
+function finish(){
+c.hidden=true;$('#num').textContent='ДАЛЬШЕ'
+$('#title').textContent='Вадим, все три уровня пройдены!'
+$('#desc').textContent='Теперь найди карточку № 2.'
+$('#extra').innerHTML='<article><strong>Загляни на балкон</strong><p>Иди через комнату Богдана, где стоят компьютер и Xbox. Записка на балконной двери со стороны балкона.</p></article><button id="again">Пройти ещё раз</button>'
+$('#again').onclick=()=>{level=0;c.hidden=false;init()}
+}
+init()</script></html>
+
+
+
+
